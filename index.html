@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inko · test Python</title>
+<style>
+  body { font: 17px/1.45 -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 24px; background: #f6f4ef; color: #1c1b19; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  p { margin: 6px 0 16px; color: #55524c; }
+  button { font: inherit; font-weight: 600; padding: 12px 20px; border: 0; border-radius: 12px; background: #1c1b19; color: #fff; margin-right: 8px; }
+  button:disabled { opacity: .4; }
+  button.second { background: #e4e0d6; color: #1c1b19; }
+  section { background: #fff; border-radius: 14px; padding: 14px 18px; margin-top: 14px; }
+  h2 { font-size: 17px; margin: 0 0 6px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 4px 0; vertical-align: top; border-top: 1px solid #eee9de; }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; padding-left: 12px; }
+  .bad { color: #b3261e; } .wait { color: #8a857a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Inko · test Python sur cet appareil</h1>
+  <p>Page jetable. Elle démarre Python six fois de suite, chaque fois de zéro, et mesure. Lance-la deux fois : la deuxième montre l'effet du cache.</p>
+  <button id="go">Lancer le test</button>
+  <button id="copy" class="second" disabled>Copier les résultats</button>
+  <button id="wipe" class="second">Effacer les snapshots</button>
+  <div id="out"></div>
+</main>
+<script id="worker-src" type="text/plain">
+// Throwaway test: one Python start per worker, so each measure starts from nothing and
+// ending the worker frees all its memory (what the app would do when the code mode closes).
+const CDN = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
+
+const BASIC = `
+import hashlib
+class Rational:
+    def __init__(self, n, d): self.n, self.d = n, d
+    def __repr__(self): return f"{self.n}/{self.d}"
+with open("note.txt", "w") as f: f.write("inko")
+hashlib.sha256(open("note.txt").read().encode()).hexdigest()[:8] + " " + repr(Rational(1, 3))
+`;
+const LIBS_IMPORT = `
+import os
+os.environ["MPLBACKEND"] = "AGG"
+import numpy, matplotlib
+import matplotlib.pyplot as plt
+`;
+const LIBS_USE = `
+import io, numpy as np, matplotlib.pyplot as plt
+x = np.linspace(0, 6.28, 200)
+fig = plt.figure(); plt.plot(x, np.sin(x)); buf = io.BytesIO(); fig.savefig(buf, format="png"); plt.close(fig)
+f"numpy {np.__version__}, figure PNG {len(buf.getvalue())} octets, somme {float(np.sin(x).sum()):.3f}"
+`;
+
+const ms = (t) => Math.round(performance.now() - t);
+const heapMB = (py) => Math.round(py._module.HEAPU8.length / 1048576);
+
+self.onmessage = async ({ data }) => {
+  const out = { steps: [] };
+  const step = (name, value) => out.steps.push([name, value]);
+  try {
+    let t = performance.now();
+    const options = { indexURL: CDN };
+    if (data.make) options._makeSnapshot = true;
+    if (data.snapshot) options._loadSnapshot = data.snapshot;
+    const py = await loadPyodide(options);
+    step("Démarrage de Python", `${ms(t)} ms`);
+
+    if (data.libs === "load") {
+      t = performance.now();
+      await py.loadPackage(data.packages ?? ["numpy", "matplotlib"]);
+      step("Téléchargement + installation numpy et matplotlib", `${ms(t)} ms`);
+      t = performance.now();
+      py.runPython(data.importCode ?? LIBS_IMPORT);
+      step("import numpy, matplotlib", `${ms(t)} ms`);
+    }
+    if (data.run === "basic") {
+      t = performance.now();
+      step("Code de séminaire (fichier, classe, hashlib)", `${py.runPython(BASIC)} · ${ms(t)} ms`);
+    }
+    if (data.run === "libs") {
+      t = performance.now();
+      step("Tracer une courbe (numpy + matplotlib)", `${py.runPython(LIBS_USE)} · ${ms(t)} ms`);
+    }
+    step("Mémoire de Python", `${heapMB(py)} Mo`);
+    if (data.make) {
+      t = performance.now();
+      const bytes = py.makeMemorySnapshot();
+      step("Création du snapshot", `${ms(t)} ms · ${(bytes.length / 1048576).toFixed(1)} Mo`);
+      out.snapshot = bytes;
+    }
+  } catch (error) {
+    out.error = String(error?.message ?? error).slice(0, 400);
+  }
+  self.postMessage(out, out.snapshot ? [out.snapshot.buffer] : []);
+};
+</script>
+<script type="module">
+const WORKER_URL = URL.createObjectURL(new Blob([document.getElementById("worker-src").textContent], { type: "text/javascript" }));
+const out = document.getElementById("out");
+const go = document.getElementById("go");
+const copy = document.getElementById("copy");
+let report = [];
+
+// Snapshots are kept in IndexedDB, as the app would keep them between launches.
+const db = () => new Promise((ok, no) => {
+  const open = indexedDB.open("inko-python-test", 1);
+  open.onupgradeneeded = () => open.result.createObjectStore("snap");
+  open.onsuccess = () => ok(open.result);
+  open.onerror = () => no(open.error);
+});
+const store = async (mode) => (await db()).transaction("snap", mode).objectStore("snap");
+const wrap = (request) => new Promise((ok, no) => { request.onsuccess = () => ok(request.result); request.onerror = () => no(request.error); });
+// Where the page may not use IndexedDB, snapshots stay in memory for this visit only.
+const memory = new Map();
+const save = async (key, bytes) => { memory.set(key, bytes); try { await wrap((await store("readwrite")).put(bytes, key)); } catch {} };
+const load = async (key) => { try { const found = await wrap((await store("readonly")).get(key)); if (found) return found; } catch {} return memory.get(key)?.slice(); };
+
+function run(job) {
+  return new Promise((done) => {
+    const worker = new Worker(WORKER_URL, { type: "module" });
+    const t = performance.now();
+    worker.onmessage = ({ data }) => { worker.terminate(); done({ ...data, total: Math.round(performance.now() - t) }); };
+    worker.onerror = (e) => { worker.terminate(); done({ steps: [], error: e.message || "le worker n'a pas démarré", total: 0 }); };
+    worker.postMessage(job, job.snapshot ? [job.snapshot.buffer] : []);
+  });
+}
+
+async function test(title, job) {
+  const box = document.createElement("section");
+  box.innerHTML = `<h2>${title}</h2><div class="wait">en cours…</div>`;
+  out.append(box);
+  const result = await run(job);
+  const rows = result.steps.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+  const error = result.error ? `<tr><td class="bad" colspan="2">Échec : ${result.error}</td></tr>` : "";
+  box.innerHTML = `<h2>${title}</h2><table>${rows}${error}<tr><td><b>Total</b></td><td><b>${result.total} ms</b></td></tr></table>`;
+  report.push(`## ${title}`, ...result.steps.map(([a, b]) => `${a}: ${b}`), ...(result.error ? [`ECHEC: ${result.error}`] : []), `Total: ${result.total} ms`, "");
+  return result;
+}
+
+go.onclick = async () => {
+  go.disabled = true; copy.disabled = true; out.innerHTML = "";
+  report = [`Appareil: ${navigator.userAgent}`, `Date: ${new Date().toISOString()}`, ""];
+
+  await test("1 · Démarrage normal, code de séminaire", { run: "basic" });
+  await test("2 · Démarrage normal + numpy et matplotlib", { libs: "load", run: "libs" });
+
+  const base = await test("3 · Fabriquer le snapshot de base", { make: true });
+  if (base.snapshot) await save("base", base.snapshot);
+  const savedBase = await load("base");
+  if (savedBase) await test("4 · Démarrage depuis le snapshot de base", { snapshot: savedBase, run: "basic" });
+
+  const full = await test("5 · Fabriquer le snapshot avec numpy et matplotlib", { make: true, libs: "load" });
+  if (full.snapshot) await save("libs", full.snapshot);
+  const savedFull = full.snapshot ? await load("libs") : null;
+  if (savedFull) await test("6 · Démarrage depuis le snapshot avec bibliothèques", { snapshot: savedFull, run: "libs" });
+  else report.push("6 · non lancé : pas de snapshot avec bibliothèques", "");
+
+  go.disabled = false; copy.disabled = false;
+};
+copy.onclick = async () => {
+  // The clipboard only exists on https or localhost: elsewhere the text is shown, selected, to copy by hand.
+  try { await navigator.clipboard.writeText(report.join("\n")); copy.textContent = "Copié"; } catch {
+    const area = document.createElement("textarea");
+    area.value = report.join("\n"); area.style.cssText = "width:100%;height:260px;margin-top:14px;font:13px monospace";
+    out.append(area); area.focus(); area.select();
+  }
+};
+document.getElementById("wipe").onclick = async () => { (await store("readwrite")).clear(); out.innerHTML = "<section>Snapshots effacés.</section>"; };
+</script>
+</body>
+</html>
