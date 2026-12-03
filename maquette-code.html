@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inko · maquette du mode code</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+/* Maquette jetable du mode code du Tutor, dans les couleurs d'Inko Glass (Resources/Tutor/public/styles.css). */
+:root {
+  --ink: #1A1224; --paper: #FBFAFD; --dot: rgba(26,18,36,.10);
+  --muted: rgba(26,18,36,.62); --faint: rgba(26,18,36,.42); --hairline: rgba(26,18,36,.10);
+  --ai: #5B3F7A; --plum: #6E4C93; --crimson: #B0103F; --done: #1F8A5B; --blue: #2F4F9C; --orange: #C2620E;
+  --glass: rgba(255,255,255,.62); --solid: rgba(255,255,255,.94); --rim: rgba(255,255,255,.8);
+  --blur: blur(24px) saturate(1.4); --hover: rgba(26,18,36,.06); --tint: rgba(110,76,147,.12);
+  --shadow: 0 14px 22px rgba(60,30,90,.10); --shadow-small: 0 4px 10px rgba(60,30,90,.10);
+  --bg: linear-gradient(160deg, #F9C9B4, #EBD3EF 45%, #CBD8F6);
+  --hl-yellow: #FBEDB9; --hl-red: #FAD3DE; --hl-purple: #E7DAF4; --hl-green: #CDEFDD;
+  --hand: "Kalam", "Comic Sans MS", cursive; --title: "Caveat", "Kalam", cursive;
+  --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --spring: cubic-bezier(.2,.8,.2,1);
+  --dock-h: 42%; --dock-w: 42%;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { font-family: var(--ui-font); color: var(--ink); background: var(--bg); overflow: hidden; display: flex; flex-direction: column; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* barre du haut */
+.top { display: flex; align-items: center; gap: 12px; margin: 12px 12px 0; padding: 8px 10px 8px 16px; border-radius: 18px;
+  background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--rim); box-shadow: var(--shadow-small); }
+.top h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.top .sub { color: var(--muted); font-size: 14px; }
+.top .spacer { flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; background: var(--hover); font-size: 13px; color: var(--muted); border: 0; }
+.chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.chip.ready i { background: var(--done); } .chip.busy i { background: var(--orange); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+.btn { border: 0; border-radius: 12px; padding: 8px 14px; font-weight: 650; font-size: 14px; background: var(--hover); }
+.btn--dark { background: var(--ink); color: #fff; box-shadow: 0 8px 14px rgba(26,18,36,.2); }
+.btn:disabled { opacity: .4; cursor: default; }
+
+/* scène : tableau + panneau de code */
+.stage { flex: 1; min-height: 0; position: relative; display: grid; gap: 10px; padding: 10px 12px 0; }
+.stage[data-mode="bottom"] { grid-template-rows: minmax(0,1fr) var(--dock-h); grid-template-columns: minmax(0,1fr); }
+.stage[data-mode="side"] { grid-template-columns: minmax(0,1fr) var(--dock-w); grid-template-rows: minmax(0,1fr); }
+.stage[data-mode="closed"] { grid-template-rows: minmax(0,1fr); grid-template-columns: minmax(0,1fr); }
+.stage[data-mode="full"] { grid-template-rows: minmax(0,1fr); grid-template-columns: minmax(0,1fr); }
+.stage[data-mode="full"] .board { visibility: hidden; }
+.stage[data-mode="full"] .dock { position: absolute; inset: 10px 12px 0; }
+.stage[data-mode="closed"] .dock { display: none; }
+
+/* le tableau */
+.board { position: relative; overflow: auto; border-radius: 22px; background-color: var(--paper);
+  background-image: radial-gradient(var(--dot) 1.2px, transparent 1.3px); background-size: 24px 24px; box-shadow: var(--shadow); padding: 26px 30px 120px; }
+.section__title { font-family: var(--title); font-size: 30px; font-weight: 600; color: var(--faint); margin: 0 0 14px; }
+.cols { display: grid; grid-template-columns: minmax(200px, .8fr) minmax(330px, 1.3fr) minmax(170px, .7fr); gap: 34px; align-items: start; }
+.stage[data-mode="side"] .cols { grid-template-columns: minmax(0,1fr); }
+.stage[data-mode="side"] .bubble { position: static; margin-top: 10px; }
+.stage[data-mode="side"] .bubble svg { display: none; }
+.hand { font-family: var(--hand); font-size: 21px; line-height: 1.45; }
+.hand b { color: var(--plum); font-weight: 700; }
+.reveal { opacity: 0; transform: translateY(6px); transition: opacity .5s var(--spring), transform .5s var(--spring); }
+.reveal.on { opacity: 1; transform: none; }
+
+/* image d'état : la liste en cases */
+.cells { display: flex; gap: 6px; margin: 16px 0 4px; position: relative; padding-top: 26px; }
+.cell { width: 46px; height: 42px; border: 2px solid var(--ink); border-radius: 6px; display: grid; place-items: center; font-family: var(--hand); font-size: 21px; transition: background .25s; }
+.cell.cur { background: var(--hl-yellow); }
+.cell.done { background: var(--hl-purple); }
+.idx { display: flex; gap: 6px; } .idx span { width: 46px; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--faint); }
+.cursor { position: absolute; top: 0; left: 0; font-family: var(--hand); color: var(--crimson); font-size: 18px; transition: transform .35s var(--spring), opacity .3s; opacity: 0; }
+.var { margin-top: 14px; font-family: var(--hand); font-size: 22px; }
+.var .box { display: inline-block; min-width: 52px; padding: 0 8px; border: 2px dashed var(--plum); border-radius: 8px; text-align: center; color: var(--plum); font-weight: 700; }
+.var .box.flash { animation: flash .5s; }
+@keyframes flash { 0% { background: var(--hl-yellow); transform: scale(1.12); } 100% { background: transparent; transform: none; } }
+
+/* carte de code du tuteur */
+.codecard-wrap { position: relative; }
+.codecard { background: rgba(26,18,36,.045); border-radius: 14px; padding: 10px 0; font-family: var(--mono); font-size: 16px; line-height: 1.7; }
+.codecard .cl { display: flex; padding: 0 14px 0 0; transition: opacity .3s, background .3s; border-left: 3px solid transparent; }
+.codecard.focusing .cl { opacity: .28; }
+.codecard.focusing .cl.on { opacity: 1; background: rgba(110,76,147,.10); border-left-color: var(--plum); }
+.codecard .ln { width: 38px; flex: none; text-align: right; padding-right: 12px; color: var(--faint); user-select: none; }
+.codecard .src { white-space: pre; }
+.codecard-bar { display: flex; gap: 8px; margin-top: 8px; }
+.mini { border: 0; background: var(--hover); border-radius: 9px; padding: 5px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.mini:hover { color: var(--ink); }
+.tok-k { color: var(--plum); font-weight: 650; } .tok-s { color: var(--done); } .tok-n { color: var(--orange); }
+.tok-c { color: var(--faint); font-style: italic; } .tok-b { color: var(--blue); } .tok-f { color: var(--crimson); }
+
+/* bulle hors cadre */
+.bubble { position: absolute; left: calc(100% + 34px); width: 210px; font-family: var(--hand); font-size: 19px; line-height: 1.3; color: var(--plum);
+  background: #fff; border: 2px solid var(--plum); border-radius: 16px; padding: 8px 12px; box-shadow: var(--shadow-small); transition: top .4s var(--spring), opacity .3s; }
+.bubble svg { position: absolute; right: 100%; top: 50%; width: 36px; height: 24px; margin-top: -12px; overflow: visible; }
+.bubble.hide { opacity: 0; pointer-events: none; }
+
+/* sous-titres du tuteur */
+.caption { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100% - 40px)); display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 10px 14px; border-radius: 18px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--rim); box-shadow: var(--shadow); z-index: 5; }
+/* les sous-titres restent sur le tableau, au-dessus du panneau */
+.stage[data-mode="bottom"] .caption { bottom: calc(var(--dock-h) + 24px); }
+.stage[data-mode="side"] .caption { left: calc((100% - var(--dock-w)) / 2); width: min(620px, calc(100% - var(--dock-w) - 60px)); }
+.stage[data-mode="full"] .caption { z-index: 7; bottom: 24px; }
+.blob { width: 30px; height: 30px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 35%, #c9a6ee, var(--plum) 60%, #3d2756); animation: breathe 3s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.08); } }
+.caption p { margin: 0; flex: 1; font-size: 16px; line-height: 1.35; }
+.caption .nav { display: flex; gap: 6px; }
+.caption .step { font-size: 12px; color: var(--faint); white-space: nowrap; }
+
+/* le panneau « Ton code » */
+.dock { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: 22px; overflow: hidden;
+  background: var(--solid); border: 1px solid var(--rim); box-shadow: var(--shadow); z-index: 6; }
+.handle { position: absolute; z-index: 3; touch-action: none; }
+.stage[data-mode="bottom"] .handle { top: 0; left: 0; right: 0; height: 14px; cursor: ns-resize; }
+.stage[data-mode="side"] .handle { top: 0; bottom: 0; left: 0; width: 14px; cursor: ew-resize; }
+.stage[data-mode="full"] .handle { display: none; }
+.handle::after { content: ""; position: absolute; background: var(--dot); border-radius: 3px; }
+.stage[data-mode="bottom"] .handle::after { left: 50%; top: 5px; width: 44px; height: 5px; margin-left: -22px; background: rgba(26,18,36,.2); }
+.stage[data-mode="side"] .handle::after { top: 50%; left: 5px; height: 44px; width: 5px; margin-top: -22px; background: rgba(26,18,36,.2); }
+.dock-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 18px; border-bottom: 1px solid var(--hairline); flex-wrap: wrap; }
+.dock-head h2 { margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -.02em; }
+.dock-head .task { color: var(--muted); font-size: 14px; flex: 1; min-width: 120px; }
+.modes { display: flex; background: var(--hover); border-radius: 11px; padding: 3px; }
+.modes button { border: 0; background: none; border-radius: 8px; width: 32px; height: 28px; display: grid; place-items: center; color: var(--muted); }
+.modes button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow-small); }
+.modes svg, .icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon { border: 0; background: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
+.icon:hover { background: var(--hover); color: var(--ink); }
+.dock-body { flex: 1; min-height: 0; display: grid; }
+.stage[data-mode="bottom"] .dock-body, .stage[data-mode="full"] .dock-body { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); }
+.stage[data-mode="side"] .dock-body { grid-template-rows: minmax(0,1.5fr) minmax(0,1fr); }
+
+/* éditeur */
+.editor { position: relative; min-height: 0; overflow: auto; display: flex; background: #fff; }
+.gutter { flex: none; width: 44px; padding: 12px 10px 12px 0; text-align: right; font-family: var(--mono); font-size: 15px; line-height: 1.6; color: var(--faint); user-select: none; background: rgba(26,18,36,.025); }
+.gutter div.err { color: #fff; background: var(--crimson); border-radius: 0 6px 6px 0; }
+.code-area { position: relative; flex: 1 0 auto; min-width: 0; }
+.code-area pre, .code-area textarea { margin: 0; padding: 12px 14px; font-family: var(--mono); font-size: 15px; line-height: 1.6; white-space: pre; tab-size: 4; border: 0; }
+.code-area pre { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.code-area textarea { position: relative; width: 100%; min-height: 100%; resize: none; outline: none; background: transparent; color: transparent; caret-color: var(--ink); overflow: hidden; }
+.code-area pre .errline { background: var(--hl-red); border-radius: 4px; text-decoration: underline wavy var(--crimson); text-underline-offset: 4px; }
+.code-area pre .given { color: var(--faint); }
+.tutor-note { position: absolute; right: 12px; max-width: 260px; font-family: var(--hand); font-size: 17px; line-height: 1.25; color: var(--plum); background: #fff; border: 2px solid var(--plum); border-radius: 14px; padding: 6px 10px; box-shadow: var(--shadow-small); z-index: 2; }
+
+/* console */
+.console { min-height: 0; display: flex; flex-direction: column; background: #1E1629; color: #EDE6F5; }
+.stage[data-mode="bottom"] .console, .stage[data-mode="full"] .console { border-left: 1px solid var(--hairline); }
+.console-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(237,230,245,.55); }
+.console-head .spacer { flex: 1; }
+.console-head button { border: 0; background: rgba(255,255,255,.08); color: rgba(237,230,245,.8); border-radius: 8px; padding: 4px 9px; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.console-out { flex: 1; overflow: auto; padding: 4px 14px 14px; font-family: var(--mono); font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+.console-out .sys { color: rgba(237,230,245,.45); }
+.console-out .err { color: #FF8FA8; }
+.console-out .ok { color: #8EE0B7; }
+.console-out img { display: block; max-width: 100%; background: #fff; border-radius: 10px; margin: 8px 0; }
+.console-out .seen { display: inline-block; margin-top: 6px; color: #CDB3EE; font-family: var(--ui-font); font-size: 12px; }
+.run-row { display: flex; gap: 8px; align-items: center; }
+.reopen { position: absolute; right: 26px; bottom: 90px; z-index: 6; }
+.mock-note { position: fixed; left: 14px; bottom: 6px; font-size: 11px; color: var(--muted); z-index: 1; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Informatique 1</h1>
+  <span class="sub">Python · les boucles sur une liste</span>
+  <span class="spacer"></span>
+  <span id="py-chip" class="chip"><i></i><span>Python endormi</span></span>
+  <button id="toggle-dock" class="btn">Ton code</button>
+</header>
+
+<div class="stage" id="stage" data-mode="closed">
+  <div class="board" id="board">
+    <h2 class="section__title">Moyenne d'une liste · l'idée</h2>
+    <div class="cols">
+      <div>
+        <div class="hand reveal" data-show="0">La <b>moyenne</b> = la somme des notes ÷ le nombre de notes.</div>
+        <div class="reveal" data-show="3">
+          <div class="cells" id="cells">
+            <span class="cursor" id="cursor">n ↓</span>
+          </div>
+          <div class="idx" id="idx"></div>
+          <div class="var">total = <span class="box" id="total">0</span></div>
+        </div>
+      </div>
+      <div class="codecard-wrap reveal" data-show="1">
+        <div class="codecard" id="tutor-code"></div>
+        <div class="codecard-bar">
+          <button class="mini" id="run-tutor">▶ Exécuter ce code</button>
+          <button class="mini" id="copy-tutor">Ouvrir dans mon éditeur</button>
+        </div>
+        <div class="bubble hide" id="bubble"><svg viewBox="0 0 36 24"><path d="M34 12 C 22 4, 12 18, 2 12" fill="none" stroke="#6E4C93" stroke-width="2" stroke-linecap="round"/><path d="M8 7 L2 12 L9 15" fill="none" stroke="#6E4C93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></div>
+      </div>
+      <div></div>
+    </div>
+  </div>
+
+  <aside class="dock" id="dock">
+    <div class="handle" id="handle" title="Glisse pour redimensionner · double-tape pour la taille d'origine"></div>
+    <div class="dock-head">
+      <h2>Ton code</h2>
+      <span class="task" id="task">Bac à sable</span>
+      <div class="run-row">
+        <button class="btn btn--dark" id="run">▶ Exécuter</button>
+        <button class="btn" id="stop" hidden>■ Arrêter</button>
+      </div>
+      <div class="modes" role="group" aria-label="Disposition">
+        <button data-mode="bottom" title="En bas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 13h18"/></svg></button>
+        <button data-mode="side" title="Sur le côté"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M13 4v16"/></svg></button>
+        <button data-mode="full" title="Plein écran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+      <button class="icon" id="close-dock" title="Ranger"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+    <div class="dock-body">
+      <div class="editor" id="editor">
+        <div class="gutter" id="gutter"></div>
+        <div class="code-area">
+          <pre id="hl" aria-hidden="true"></pre>
+          <textarea id="src" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        </div>
+      </div>
+      <div class="console">
+        <div class="console-head"><span>Console</span><span class="spacer"></span><button id="clear">Effacer</button></div>
+        <div class="console-out" id="out"><span class="sys" id="placeholder">Appuie sur Exécuter. Le tuteur voit ce qui s'affiche ici.</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="caption" id="caption">
+    <div class="blob"></div>
+    <p id="say"></p>
+    <span class="step" id="stepno"></span>
+    <div class="nav">
+      <button class="btn" id="prev">◀</button>
+      <button class="btn btn--dark" id="next">Suivant ▶</button>
+    </div>
+  </div>
+</div>
+<div class="mock-note">Maquette : le tuteur suit un script et ses réactions sont préparées. Le vrai lira ton code et la console. Python, lui, est réel.</div>
+
+<script type="text/plain" id="worker-src">
+import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
+let py = null;
+const ready = (async () => {
+  py = await loadPyodide();
+  py.setStdout({ batched: (s) => postMessage({ kind: "out", text: s }) });
+  py.setStderr({ batched: (s) => postMessage({ kind: "err", text: s }) });
+  postMessage({ kind: "ready" });
+})();
+onmessage = async ({ data }) => {
+  await ready;
+  try {
+    await py.loadPackagesFromImports(data.code, { messageCallback: (m) => /Loading|Chargement/i.test(m) && postMessage({ kind: "pkg", text: m }) });
+    py.runPython("import os, warnings; os.environ.setdefault('MPLBACKEND', 'AGG'); warnings.simplefilter('ignore', DeprecationWarning)");
+    await py.runPythonAsync(data.code);
+    const figs = py.runPython(`
+import sys, io, base64
+_imgs = []
+if "matplotlib.pyplot" in sys.modules:
+    import matplotlib.pyplot as _plt
+    for _n in _plt.get_fignums():
+        _b = io.BytesIO(); _plt.figure(_n).savefig(_b, format="png", dpi=90, bbox_inches="tight"); _imgs.append(base64.b64encode(_b.getvalue()).decode())
+    _plt.close("all")
+_imgs`).toJs();
+    postMessage({ kind: "done", figs });
+  } catch (e) {
+    postMessage({ kind: "fail", text: String(e.message ?? e) });
+  }
+};
+</script>
+
+<script type="module">
+// ---------- coloration Python (simple) ----------
+const KW = new Set("def return for in if elif else while import from as and or not None True False class try except finally with lambda pass break continue raise is global yield".split(" "));
+const BI = new Set("print len range sorted sum min max int float str list dict set tuple abs round input enumerate zip open type".split(" "));
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function highlight(line) {
+  return line.replace(/(#.*$)|("[^"]*"?|'[^']*'?)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)|([^#"'\w]+)/g, (m, c, s, n, w, o) => {
+    if (c) return `<span class="tok-c">${esc(c)}</span>`;
+    if (s) return `<span class="tok-s">${esc(s)}</span>`;
+    if (n) return `<span class="tok-n">${n}</span>`;
+    if (w) return KW.has(w) ? `<span class="tok-k">${w}</span>` : BI.has(w) ? `<span class="tok-b">${w}</span>` : w;
+    return esc(o);
+  });
+}
+
+// ---------- la carte de code du tuteur ----------
+const TUTOR = `def moyenne(notes):
+    total = 0
+    for n in notes:
+        total = total + n
+    return total / len(notes)
+
+print(moyenne([12, 8, 15, 10]))`;
+const card = document.getElementById("tutor-code");
+card.innerHTML = TUTOR.split("\n").map((l, i) => `<div class="cl" data-l="${i + 1}"><span class="ln">${i + 1}</span><span class="src">${highlight(l) || " "}</span></div>`).join("");
+const bubble = document.getElementById("bubble");
+function focusLines(lines, note) {
+  card.classList.toggle("focusing", lines.length > 0);
+  card.querySelectorAll(".cl").forEach((el) => el.classList.toggle("on", lines.includes(+el.dataset.l)));
+  if (!note || !lines.length) return bubble.classList.add("hide");
+  const first = card.querySelector(`.cl[data-l="${lines[0]}"]`);
+  const last = card.querySelector(`.cl[data-l="${lines.at(-1)}"]`);
+  bubble.querySelector("span").textContent = note;
+  bubble.classList.remove("hide");
+  const mid = (first.offsetTop + last.offsetTop + last.offsetHeight) / 2;
+  bubble.style.top = `${Math.max(0, mid - bubble.offsetHeight / 2)}px`;
+}
+
+// ---------- l'image d'état : la liste ----------
+const NOTES = [12, 8, 15, 10];
+const cells = document.getElementById("cells");
+NOTES.forEach((v) => cells.insertAdjacentHTML("beforeend", `<div class="cell">${v}</div>`));
+document.getElementById("idx").innerHTML = NOTES.map((_, i) => `<span>${i}</span>`).join("");
+const cursor = document.getElementById("cursor");
+const totalBox = document.getElementById("total");
+let traceRun = 0;
+function resetTrace() {
+  traceRun++;
+  cells.querySelectorAll(".cell").forEach((c) => c.className = "cell");
+  cursor.style.opacity = 0; totalBox.textContent = "0";
+}
+function finishTrace() {
+  traceRun++;
+  cells.querySelectorAll(".cell").forEach((c) => c.className = "cell done");
+  cursor.style.opacity = 0; totalBox.textContent = "45";
+}
+async function trace() {
+  const run = ++traceRun;
+  resetTrace(); traceRun = run;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let total = 0;
+  const list = cells.querySelectorAll(".cell");
+  for (let i = 0; i < list.length; i++) {
+    if (run !== traceRun) return;
+    focusLines([3], `n vaut ${NOTES[i]}`);
+    list[i].classList.add("cur");
+    cursor.style.opacity = 1; cursor.style.transform = `translateX(${i * 52 + 8}px)`;
+    await wait(750); if (run !== traceRun) return;
+    focusLines([4], `total = ${total} + ${NOTES[i]} = ${total + NOTES[i]}`);
+    total += NOTES[i]; totalBox.textContent = total; totalBox.classList.remove("flash"); void totalBox.offsetWidth; totalBox.classList.add("flash");
+    await wait(950); if (run !== traceRun) return;
+    list[i].classList.replace("cur", "done");
+  }
+  cursor.style.opacity = 0;
+  focusLines([3, 4], "chaque note s'ajoute au total : 45");
+}
+
+// ---------- le panneau ----------
+const stage = document.getElementById("stage");
+let lastMode = "bottom";
+function setMode(mode) {
+  stage.dataset.mode = mode;
+  if (mode !== "closed") lastMode = mode;
+  document.querySelectorAll(".modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
+  document.getElementById("toggle-dock").textContent = mode === "closed" ? "Ton code" : "Ranger le code";
+  requestAnimationFrame(() => { syncEditor(); placeNote(); if (step >= 0) STEPS[step].focus && focusLines(STEPS[step].focus, STEPS[step].note); });
+}
+document.querySelectorAll(".modes button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+document.getElementById("close-dock").onclick = () => setMode("closed");
+document.getElementById("toggle-dock").onclick = () => setMode(stage.dataset.mode === "closed" ? lastMode : "closed");
+
+const handle = document.getElementById("handle");
+handle.addEventListener("pointerdown", (e) => {
+  handle.setPointerCapture(e.pointerId);
+  const box = stage.getBoundingClientRect();
+  const move = (ev) => {
+    if (stage.dataset.mode === "bottom") {
+      const h = Math.min(box.height - 120, Math.max(150, box.bottom - ev.clientY));
+      document.documentElement.style.setProperty("--dock-h", `${h}px`);
+    } else if (stage.dataset.mode === "side") {
+      const w = Math.min(box.width - 260, Math.max(300, box.right - ev.clientX));
+      document.documentElement.style.setProperty("--dock-w", `${w}px`);
+    }
+    syncEditor();
+  };
+  const up = () => { handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", up); };
+  handle.addEventListener("pointermove", move); handle.addEventListener("pointerup", up);
+});
+handle.addEventListener("dblclick", () => { document.documentElement.style.setProperty("--dock-h", "42%"); document.documentElement.style.setProperty("--dock-w", "42%"); syncEditor(); });
+
+// ---------- l'éditeur ----------
+const src = document.getElementById("src");
+const hl = document.getElementById("hl");
+const gutter = document.getElementById("gutter");
+let errLine = 0, givenLines = 0, note = null;
+function syncEditor() {
+  const lines = src.value.split("\n");
+  hl.innerHTML = lines.map((l, i) => {
+    const html = highlight(l) || " ";
+    if (i + 1 === errLine) return `<span class="errline">${html}</span>`;
+    if (i < givenLines) return `<span class="given">${html}</span>`;
+    return html;
+  }).join("\n") + "\n";
+  gutter.innerHTML = lines.map((_, i) => `<div class="${i + 1 === errLine ? "err" : ""}">${i + 1}</div>`).join("");
+  src.style.height = "auto"; src.style.height = `${src.scrollHeight}px`;
+  src.style.width = "100%"; if (src.scrollWidth > src.clientWidth) src.style.width = `${src.scrollWidth + 20}px`;
+}
+src.addEventListener("input", () => { if (errLine) { errLine = 0; clearNote(); } syncEditor(); });
+src.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") { e.preventDefault(); document.execCommand("insertText", false, "    "); }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const before = src.value.slice(0, src.selectionStart);
+    const line = before.split("\n").at(-1);
+    let indent = line.match(/^\s*/)[0];
+    if (/:\s*$/.test(line)) indent += "    ";
+    document.execCommand("insertText", false, "\n" + indent);
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") run(src.value, true);
+});
+function setCode(code, given = 0) { src.value = code; errLine = 0; givenLines = given; clearNote(); syncEditor(); }
+setCode("# Ton bac à sable : écris du Python ici, puis Exécuter.\nprint(\"Bonjour\")\n");
+
+function clearNote() { note?.remove(); note = null; }
+function tutorNote(line, text) {
+  clearNote();
+  note = document.createElement("div");
+  note.className = "tutor-note"; note.textContent = text; note.dataset.line = line;
+  document.querySelector(".code-area").append(note);
+  placeNote();
+}
+function placeNote() {
+  if (!note) return;
+  const lh = parseFloat(getComputedStyle(src).lineHeight);
+  note.style.top = `${12 + (Math.max(1, +note.dataset.line) - 1) * lh + lh + 4}px`;
+}
+
+// ---------- Python (vrai) ----------
+const out = document.getElementById("out");
+const chip = document.getElementById("py-chip");
+const runBtn = document.getElementById("run");
+const stopBtn = document.getElementById("stop");
+let worker = null, readyP = null, current = null;
+function setChip(state, text) { chip.className = `chip ${state}`; chip.querySelector("span").textContent = text; }
+function boot() {
+  const url = URL.createObjectURL(new Blob([document.getElementById("worker-src").textContent], { type: "text/javascript" }));
+  worker = new Worker(url, { type: "module" });
+  setChip("busy", "Python démarre…");
+  readyP = new Promise((ok) => {
+    worker.onmessage = ({ data }) => {
+      if (data.kind === "ready") { setChip("ready", "Python prêt"); ok(); return; }
+      current?.(data);
+    };
+  });
+}
+function print(text, cls = "") {
+  document.getElementById("placeholder")?.remove();
+  const span = document.createElement("span");
+  if (cls) span.className = cls;
+  span.textContent = text.endsWith("\n") ? text : text + "\n";
+  out.append(span); out.scrollTop = out.scrollHeight;
+}
+async function run(code, fromStudent) {
+  if (stage.dataset.mode === "closed") setMode(lastMode);
+  if (!worker) boot();
+  runBtn.disabled = true; stopBtn.hidden = false;
+  if (fromStudent) { errLine = 0; clearNote(); syncEditor(); }
+  print(`>>> exécution${fromStudent ? "" : " du code du tuteur"}`, "sys");
+  await readyP;
+  setChip("busy", "Exécution…");
+  let printed = "";
+  const result = await new Promise((done) => {
+    current = (data) => {
+      if (data.kind === "out") { printed += data.text + "\n"; print(data.text); }
+      else if (data.kind === "err") print(data.text, "err");
+      else if (data.kind === "pkg") { setChip("busy", "Téléchargement d'une bibliothèque (1re fois)…"); print(data.text, "sys"); }
+      else done(data);
+    };
+    worker.postMessage({ code });
+  });
+  current = null;
+  runBtn.disabled = false; stopBtn.hidden = true;
+  setChip("ready", "Python prêt");
+  for (const png of result.figs ?? []) { const img = new Image(); img.src = `data:image/png;base64,${png}`; out.append(img); }
+  if (result.kind === "fail") {
+    const lines = [...result.text.matchAll(/File "<exec>", line (\d+)/g)];
+    const line = lines.length ? +lines.at(-1)[1] : 0;
+    const last = result.text.trim().split("\n").at(-1);
+    print(last, "err");
+    if (fromStudent) react(line, last, printed);
+  } else if (fromStudent) react(0, null, printed);
+  out.insertAdjacentHTML("beforeend", `<span class="seen">● vu par le tuteur</span>\n`);
+  out.scrollTop = out.scrollHeight;
+}
+stopBtn.onclick = () => {
+  // Une boucle infinie : on coupe le processus et on en repart un neuf (depuis le snapshot dans l'app).
+  worker.terminate(); worker = null; current = null;
+  runBtn.disabled = false; stopBtn.hidden = true;
+  print("■ arrêté. Python redémarre.", "err"); setChip("", "Python endormi");
+};
+runBtn.onclick = () => run(src.value, true);
+document.getElementById("clear").onclick = () => { out.innerHTML = ""; };
+document.getElementById("run-tutor").onclick = () => run(TUTOR, false);
+document.getElementById("copy-tutor").onclick = () => { setCode(TUTOR); document.getElementById("task").textContent = "Copie du code du tuteur"; if (stage.dataset.mode === "closed") setMode(lastMode); };
+
+// ---------- réactions du tuteur (préparées pour la maquette) ----------
+const say = document.getElementById("say");
+function react(line, error, printed) {
+  if (error) {
+    errLine = line; syncEditor();
+    const type = error.split(":")[0];
+    const hints = {
+      NameError: "Python ne connaît pas ce nom. Tu l'as bien défini, bien écrit ?",
+      TypeError: "Tu mélanges deux types ici. Que vaut chaque côté ?",
+      IndentationError: "Le décalage de cette ligne ne colle pas.",
+      SyntaxError: "Souci d'écriture : deux-points, parenthèses ?",
+      IndexError: "Tu sors de la liste. Combien d'éléments a-t-elle ?",
+      ZeroDivisionError: "Division par zéro : ta liste est-elle vide ?",
+    };
+    const hint = hints[type] ?? "Regarde bien cette ligne.";
+    if (line) tutorNote(line, `Ligne ${line} · ${hint}`);
+    say.textContent = `J'ai vu l'erreur ${type}${line ? ` à la ligne ${line}` : ""}. ${hint}`;
+    return;
+  }
+  if (!exercise) { say.textContent = "Ça tourne. Je vois ton code et la sortie, demande-moi si tu veux."; return; }
+  const got = printed.trim().split("\n").at(-1);
+  if (got === "11.0" || got === "11") { say.textContent = "Bravo ! 11.0, c'est bien la médiane : 10 et 12 sont au milieu, (10 + 12) ÷ 2 = 11."; clearNote(); }
+  else { say.textContent = `Ça tourne, mais j'attendais 11.0 et tu affiches ${got || "rien"}. Ta liste est-elle bien triée ? Avec 4 notes, il y a deux notes au milieu.`; }
+}
+
+// ---------- la leçon (script) ----------
+let exercise = false;
+const EXERCISE = `def mediane(notes):
+    # À toi : trie la liste, puis prends la note du milieu.
+    # Indice : sorted(notes) renvoie la liste triée.
+    ...
+
+print(mediane([12, 8, 15, 10]))   # doit afficher 11.0`;
+const STEPS = [
+  { say: "Aujourd'hui : calculer une moyenne avec une boucle. La moyenne, c'est la somme des notes divisée par leur nombre.", focus: [] },
+  { say: "Voilà la fonction. Elle reçoit une liste de notes.", focus: [1], note: "la fonction reçoit la liste" },
+  { say: "On commence avec un total à zéro.", focus: [2], note: "on part de zéro" },
+  { say: "Puis on parcourt la liste : n prend chaque note, une par une, et on l'ajoute au total. Regarde les cases.", focus: [3, 4], note: "", trace: true },
+  { say: "À la fin, on divise par le nombre de notes : 45 ÷ 4 = 11.25.", focus: [5], note: "45 ÷ 4 = 11.25" },
+  { say: "À toi : écris la fonction mediane. J'ai préparé le début dans ton éditeur. Exécute quand tu veux, je regarde la console avec toi.", focus: [], exercise: true },
+];
+let step = -1;
+const shown = (n) => document.querySelectorAll("[data-show]").forEach((el) => el.classList.toggle("on", +el.dataset.show <= n));
+function go(n) {
+  step = Math.max(0, Math.min(STEPS.length - 1, n));
+  const s = STEPS[step];
+  say.textContent = s.say;
+  document.getElementById("stepno").textContent = `${step + 1}/${STEPS.length}`;
+  shown(step);
+  document.getElementById("prev").disabled = step === 0;
+  document.getElementById("next").disabled = step === STEPS.length - 1;
+  if (step < 3) resetTrace();
+  else if (!s.trace) finishTrace();
+  requestAnimationFrame(() => s.trace ? trace() : focusLines(s.focus, s.note));
+  if (s.exercise) {
+    exercise = true;
+    setCode(EXERCISE, 0);
+    document.getElementById("task").textContent = "Exercice · médiane d'une liste";
+    if (stage.dataset.mode === "closed") setMode("bottom");
+    if (!worker) boot(); // le tuteur réveille Python pendant qu'il parle
+  }
+}
+document.getElementById("prev").onclick = () => go(step - 1);
+document.getElementById("next").onclick = () => go(step + 1);
+setMode("closed");
+go(0);
+</script>
+</body>
+</html>
